@@ -1,0 +1,73 @@
+﻿using System;
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+
+class ProducerConsumerProgram
+{
+
+    // Create a buffer to hold 5 produced items
+    static Queue<int> buffer = new Queue<int>();
+    static int bufferSize = 5;
+    // Create a lock to synchronize buffer access
+    static object bufferLock = new object();
+
+    // Create empty slot semaphore
+    static SemaphoreSlim emptySlots = new SemaphoreSlim(bufferSize, bufferSize);
+    // Create full slot semaphore
+    static SemaphoreSlim filledSlots = new SemaphoreSlim(0, bufferSize);
+
+    static async Task Main(string[] args)
+    {         // Start producer and consumer tasks
+        Task producerTask = ProducerAsync();
+        Task consumerTask = ConsumerAsync();
+        // Wait for both tasks to complete
+        await Task.WhenAll(producerTask, consumerTask);
+
+        Console.WriteLine("Production and consumption completed.");
+        Console.WriteLine($"Final buffer size: {buffer.Count}");
+    }
+
+    static async Task ProducerAsync()
+    {
+        for(int i = 1; i <= 10; i++)
+        {
+            // Wait for an empty slot
+            await emptySlots.WaitAsync();
+            
+            lock(bufferLock)
+            {
+                // Add item to buffer
+                buffer.Enqueue(i);
+                Console.WriteLine($"Produced: {i}");
+            }
+            // Signal a new item is available
+            filledSlots.Release();
+
+            // Pause for production time
+            await Task.Delay(300);
+        }
+    }
+
+    static async Task ConsumerAsync()
+    {
+        for (int i = 1; i <= 10; i++)
+        {
+            // Wait for a filled slot
+            await filledSlots.WaitAsync();
+
+            lock (bufferLock)
+            {
+                // Remove item from buffer
+                int item = buffer.Dequeue();
+                Console.WriteLine($"Consumed: {item}");
+            }
+            // Signal an empty slot is available
+            emptySlots.Release();
+
+            // Pause for consumption time
+            await Task.Delay(300);
+        }
+    }
+}
